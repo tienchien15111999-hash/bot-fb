@@ -1,7 +1,7 @@
 # Lịch sử sửa lỗi: bot lên đơn thiếu size (messenger-bot-app)
 
 > Tài liệu để giao cho AI/dev khác đọc nhanh, khỏi phải đọc lại toàn bộ cuộc trò chuyện.
-> Ngày ghi: 27/10/2026 (cập nhật thêm mục 10, 11 và 12 cùng ngày; mục 13 thêm ngày 28/10/2026; mục 14 ngày 31/10/2026; mục 15 ngày 01/11/2026; mục 16 ngày 02/11/2026; mục 17 ngày 02/11/2026; mục 18 ngày 02/11/2026; mục 19 ngày 02/11/2026; mục 20 ngày 03/11/2026; mục 21 ngày 03/11/2026; mục 22 ngày 04/11/2026; mục 23 ngày 04/11/2026; mục 24 ngày 06/11/2026; mục 28 ngày 07/11/2026; mục 29, 30, 31 ngày 07/11/2026). Bản zip tương ứng: bản zip dự án đầy đủ (file này nằm trong `docs/`).
+> Ngày ghi: 27/10/2026 (cập nhật thêm mục 10, 11 và 12 cùng ngày; mục 13 thêm ngày 28/10/2026; mục 14 ngày 31/10/2026; mục 15 ngày 01/11/2026; mục 16 ngày 02/11/2026; mục 17 ngày 02/11/2026; mục 18 ngày 02/11/2026; mục 19 ngày 02/11/2026; mục 20 ngày 03/11/2026; mục 21 ngày 03/11/2026; mục 22 ngày 04/11/2026; mục 23 ngày 04/11/2026; mục 24 ngày 06/11/2026; mục 28 ngày 07/11/2026; mục 29, 30, 31 ngày 07/11/2026; mục 35, 36 ngày 23/11/2026). Bản zip tương ứng: bản zip dự án đầy đủ (file này nằm trong `docs/`).
 
 ## 1. Bối cảnh dự án
 
@@ -466,3 +466,381 @@ Giới hạn còn lại: (a) khách chọn màu bằng chữ trơn "đen" ngay t
 - Test: `tests/hesitate.test.mjs` +5 test (13 câu bình thường không bị nhận nhầm, 11 câu phân vân thật, 3 câu lo lắng, "chưa chốt" vs chốt thật, nhắn bồi), `tests/undecided.test.mjs` +2 test (4 câu ép chọn lạ bị bỏ; 4 câu tư vấn / mở nhẹ / xin số đo được giữ).
 - Chạy toàn bộ: 464 đạt, 16 lỗi sẵn có từ bản zip gốc (cùng danh sách trước khi sửa; do sandbox thiếu thư viện `@neondatabase/serverless`, `@vercel/blob` và vài test model dự phòng).
 - Giới hạn đã biết: (a) vẫn là luật từ khóa, kiểu viết tắt / sai chính tả lạ có thể lọt, cách chữa tiếp là cờ AI báo "khách đang cân nhắc" trong cùng lượt gọi (giống `khach_viet_lai`), lưu theo từng tin nhắn. (b) "Hơi mắc, nhưng mình vẫn lấy" vẫn bị tính là lo lắng (`doubt`): bot chỉ đáp nhẹ và hoãn xin SĐT 1 lượt. (c) Phần gắn vào webhook vẫn chưa có test tự động.
+
+## 33. Sau khi thêm ô "Bán theo vỉ / hộp / gói", bot không trả lời được: ReferenceError "Cannot access 'i' before initialization" (11/11/2026)
+
+- Lỗi thật (nhật ký Vercel, `/api/webhook`): mỗi tin khách của sản phẩm CÓ bảng giá mặc cả (chân váy) đều in dòng "Bảng giá mặc cả: {...}" rồi ngay sau đó "Lỗi xử lý tin nhắn: ReferenceError: Cannot access 'i' before initialization" → bot không gửi được câu trả lời nào. (Tên `i` là do Vercel nén code đổi tên biến; biến thật là `qLabel`.)
+- Đã tái hiện bằng cách chạy riêng từng bước sau dòng log đó: `attributeStatus`, `computePriceContext`, `customerQtyHint`, `qtyFromReplies`, `summaryDetail` đều chạy được; chỉ `priceTurnNote` (`lib/priceLadder.js`) văng đúng lỗi "Cannot access 'qLabel' before initialization".
+- Nguyên nhân gốc: lúc thêm tính năng bán theo vỉ, dòng khai báo `const qLabel = ctx.pack ? packLabel(q, ctx.pack) : \`${qLabel}\`` ở nhánh sản phẩm THƯỜNG lại dùng chính `qLabel` đang khai báo (đúng ra là `${q} cái`). Sản phẩm bán theo vỉ đi nhánh còn lại nên chạy bình thường, vì vậy các test bán theo vỉ vẫn đạt, nhưng MỌI sản phẩm thường có bảng giá đều hỏng.
+- Cách sửa (chỉ 1 dòng, `lib/priceLadder.js` trong `priceTurnNote`): nhánh sản phẩm thường dùng `${q} cái`. Nhánh bán theo vỉ không đổi ("2 vỉ (10 viên)").
+- Đã quét toàn bộ code tìm dòng `const/let X = ... X ...` cùng kiểu: không còn chỗ nào khác.
+- Không đổi: bảng giá, cách mặc cả, tin báo đơn, tính năng bán theo vỉ, các phần còn lại của bot.
+- Test: `tests/priceNote.test.mjs` (4 test: 5 tình huống giá của sản phẩm thường không văng lỗi, số lượng ghi "N cái", sản phẩm bán theo vỉ vẫn ghi "2 vỉ (10 viên)", sản phẩm không có bảng giá trả rỗng). Đã thử trên code cũ: 2 test đỏ đúng lỗi trên; sau khi sửa đều xanh.
+- Chạy toàn bộ: 478 đạt, 16 lỗi sẵn có từ bản zip gốc (cùng danh sách trước khi sửa; do môi trường chạy thử thiếu thư viện `@neondatabase/serverless`, `@vercel/blob` và vài test key trả phí Gemini).
+- Cách kiểm tra sau khi sửa: nhật ký Vercel không còn dòng "Lỗi xử lý tin nhắn: ReferenceError ..." sau dòng "Bảng giá mặc cả"; bot trả lời lại khách bình thường.
+- Bài học: route webhook không có test tự động, và test bán theo vỉ chỉ chạy nhánh bán theo vỉ. Mỗi lần thêm nhánh mới cần test cả nhánh cũ (sản phẩm thường).
+
+## 34. Rà lại toàn bộ tính năng "Bán theo vỉ / hộp / gói" sau lỗi #33 (11/11/2026)
+
+- Hỏi: sau khi sửa lỗi #33, kiểm tra xem tính năng mới còn gây phát sinh gì cho bot không.
+- Đã kiểm tra, KHÔNG có vấn đề:
+  - Trang admin: ô "Bán theo vỉ" nạp lên form, nhân bản, bấm Lưu đều giữ đúng giá trị (`cleanForm` copy nguyên `...form`; sản phẩm lưu cả khối JSON).
+  - Sản phẩm không điền ô vỉ: `packConfig` trả null, mọi nhánh pack bỏ qua, kết quả giống cũ.
+  - Quét tự động toàn bộ 130 file (`route.js` không có test cũng được quét) tìm lỗi dùng biến trước khi khai báo / khai báo trùng bằng bộ biên dịch TypeScript: 0 lỗi. Công cụ này đã thử trên bản lỗi cũ và bắt đúng dòng `priceLadder.js:383` của lỗi #33. Mọi file không có JSX qua kiểm tra cú pháp bằng Node.
+  - Chạy 72 tổ hợp (sản phẩm thường / bán theo vỉ / số viên mơ hồ × mọi loại quyết định giá) qua `computePriceContext` + `priceTurnNote`: 0 lỗi.
+- Đã phát hiện và sửa 4 lỗi (chỉ ảnh hưởng sản phẩm đã điền ô bán theo vỉ; sản phẩm thường giữ nguyên từng chữ):
+  1. **Địa chỉ "Ba Vì" bị đọc thành 3 vỉ.** Bỏ dấu thì "vỉ / vì / vị / vĩ" đều thành "vi", nên "xã Ba Vì" → 3 vỉ (15 viên, 79k); "2 vì thấy rẻ", "hai vị khách", "Tam Vì" cũng bị. Sửa: `detectPackQty` (`lib/packQty.js`) nhận số lượng theo đúng dấu của đơn vị (hàm `light` giữ dấu). Số bằng chữ số ("2 vỉ", "2 vi", "10 viên", "20 vien") nhận cả có dấu lẫn gõ không dấu; số bằng chữ ("ba vỉ", "hai vỉ") chỉ nhận khi đơn vị có dấu đúng. Hệ quả chấp nhận: khách gõ không dấu hẳn và viết số bằng chữ ("lay ba vi") không được nhận, bot sẽ hỏi lại số lượng.
+  2. **Số viên không tròn vỉ ("7 viên", mỗi vỉ 5) vẫn bị hệ thống tự ghép tin chốt đơn "SL:1 vỉ, 39k"** khi khách đưa SĐT + địa chỉ, trái với cam kết "không tự chọn". Trước đây chỉ dặn AI hỏi lại trong lời nhắc, còn tin chốt đơn do hệ thống ghép không biết. Sửa: `buildSummaryText` (`lib/priceLadder.js`) trả rỗng khi `ctx.packAmbig` → mọi đường ghép/ép gửi tin chốt đơn trong webhook đều không gửi, giữ câu AI hỏi lại "1 vỉ (5 viên) hay 2 vỉ (10 viên) ạ?". Đơn lưu tự động / nút "Tạo đơn" gắn cờ `qty_ambiguous` (`lib/orderFacts.js`, `lib/autoOrder.js`), hiện dòng "⚠️ Cần xác minh" trong admin.
+  3. **Khách trả lời trơn "2", "vỉ 2", "hai" sau câu hỏi lại vẫn bị coi là mơ hồ** (sẽ làm bot kẹt hỏi mãi sau sửa #2). Sửa: `bareNumberReply` (`lib/packQty.js`) + `qtyHintFromTexts` chỉ dùng số trơn để gỡ mơ hồ khi số đó đúng là 1 trong 2 phương án (thấp/cao) của lần hỏi lại; số khác (vd "3") vẫn hỏi tiếp.
+  4. **Nhãn "cái" với sản phẩm bán theo vỉ**: câu thay thế của chốt chặn giá (khi bot lỡ báo giá dưới sàn) ghi "cho 2 cái", dòng ghi chú trang "Dạy bot" ghi "2 cái". Sửa thành "2 vỉ (10 viên)" (`guardPriceMessages`, `priceVerdictText`); sản phẩm thường vẫn "2 cái".
+- Không đổi (ghi lại để chủ shop quyết):
+  - Khách nói "lấy 2 cái" với sản phẩm bán theo vỉ → hiện hiểu là 2 vỉ (69k, 10 viên). Với pin, "2 cái" có thể là 2 viên. Chờ chủ shop chọn: giữ như cũ, hoặc coi "cái / chiếc / cục" là số viên (2 viên không tròn vỉ → bot hỏi lại).
+  - Chốt chặn giá (`guardPriceMessages`) cắt câu có số tiền trong khoảng 60%–100% giá thấp nhất của 1 vỉ (Pin: khoảng 15k–25k), nên câu nhắc "phí ship 20k" cũng bị cắt. Pin đang freeship nên ít gặp; nếu sau này tính ship cho Pin thì cần cho qua các câu nói về ship.
+  - Sản phẩm bán theo vỉ nhưng KHÔNG có bảng giá mặc cả: số viên không tròn vỉ chưa bị chặn ghép đơn (cờ ở trang admin vẫn có).
+- Test: `tests/packSafety.test.mjs` (9 test: địa chỉ Ba Vì và chữ vì/vị, các cách nói số vỉ thật không bị siết quá tay, tin vừa có số lượng vừa có địa chỉ, không ghép đơn khi mơ hồ, cờ `qty_ambiguous`, gỡ mơ hồ bằng câu trả lời ngắn, sản phẩm thường không đổi, nhãn đơn vị).
+- Chạy toàn bộ: 487 đạt, 16 lỗi sẵn có từ bản zip gốc (cùng danh sách trước khi sửa; do sandbox thiếu thư viện `@neondatabase/serverless`, `@vercel/blob` và vài test key trả phí Gemini).
+- Cách kiểm tra sau khi sửa (Vercel): khách nhắn "cho 7 viên" rồi đưa SĐT + địa chỉ → bot hỏi "1 vỉ hay 2 vỉ", chưa có tin "Em lên đơn ạ"; khách đáp "2" / "2 vỉ" → tin chốt đơn ghi "SL:2 vỉ (10 viên)". Địa chỉ có "Ba Vì" không làm đổi số lượng.
+
+## 35. Khách đã đưa đủ SĐT + địa chỉ mà bot vẫn xin lại SĐT + địa chỉ (23/11/2026)
+
+- Chat thật: khách nhắn 1 tin có đủ màu, cân nặng, chiều cao, SĐT và địa chỉ (`Màu trắng nặng 55ki cao 1m 55 sđt 0919944458 tỉnh vĩnh long...`). Bot trả 3 tin: (1) tư vấn size L, dài 85cm; (2) **"Chị cho em xin số điện thoại và địa chỉ nhận hàng để em lên đơn ạ." (thừa)**; (3) "Vậy em lên đơn size L và chiều dài váy 85cm cho chị nha?". Tin (2) làm khách gõ lại "sdt 091994".
+- Nguyên nhân (2 lớp):
+  1. `attributeTurnNote` (`lib/attributes.js`) dặn AI vô điều kiện: khách vừa đưa số đo và các mục khác đã đủ thì "gửi THÊM 1 tin xin SĐT và địa chỉ", không kiểm tra khách đã đưa chưa. Gemini làm đúng lời dặn.
+  2. Bộ lọc "bỏ câu xin lại thông tin đã có" (`knownTopics` trong `route.js`) bị TẮT vì biến `customerTouchesInfo` coi tin có chữ "sđt" / "địa chỉ" là khách đang đổi thông tin. Ở đây khách đang ĐƯA thông tin. Tin (2) kết thúc bằng "ạ." (không có "?") nên `buildAdviceConfirm` cũng không coi nó là câu hỏi và vẫn thêm tin (3).
+- Đã sửa:
+  - `lib/attributes.js`: `attributeTurnNote` nhận thêm `opts.haveContact`. Khách đã có đủ SĐT + địa chỉ thì dặn AI "KHÔNG xin lại", chưa có thì giữ lời dặn cũ.
+  - `app/api/webhook/route.js`: tính `haveContactNow` (đã lưu từ trước hoặc vừa gõ trong tin này, dùng `phoneInTexts` / `addressInTexts`) và truyền vào `attributeTurnNote`.
+  - `lib/knownInfo.js` (file mới): `customerTouchesInfo(texts, { givingContact })`. Có từ đổi/sửa (đổi, mới, khác, sai, nhầm, sửa, thay) thì vẫn tắt bộ lọc như cũ. Chỉ nhắc chữ "sđt/địa chỉ" mà KHÔNG kèm SĐT/địa chỉ thật (vd "địa chỉ shop ở đâu") thì vẫn tắt. Nhắc chữ KÈM SĐT/địa chỉ thật (đang đưa thông tin) thì KHÔNG tắt. `route.js` dùng hàm này thay cho regex cũ.
+- Test: `tests/noReAskContact.test.mjs` (8 test): tin thật của khách, ca đổi/hỏi thông tin vẫn tắt bộ lọc, câu xin lại trong log bị bỏ, lời dặn AI theo `haveContact`, kết quả cuối còn 2 tin.
+
+## 36. Bot hay kết câu "nhé ạ", "nha ạ" nghe không giống người chat (23/11/2026)
+
+- Nguyên nhân:
+  1. Prompt (`lib/botPrompt.js`) tự khuyên "muốn lịch sự thì dùng nhé ạ", và có câu mẫu "dạ vâng ạ, khi nào tiện chị gửi em nhé ạ"; `lib/nudge.js` cũng có mẫu "cho mình nhé ạ?". Gemini bắt chước.
+  2. Bộ sửa chữ `fixUnitWords` (`lib/replyDedupe.js`) chỉ bỏ "nha ạ", cố ý giữ "nhé ạ".
+  3. Các câu cứng do code tự viết (hẹn gửi sau, khách cân nhắc, đã nhận thông tin, gửi ảnh, xin địa chỉ, xin chốt đơn) kết bằng "nhé ạ" / "nha ạ".
+- Đã sửa:
+  - `lib/botPrompt.js`: luật mới "TUYỆT ĐỐI không viết nha ạ / nhé ạ / nhe ạ; cuối câu chỉ dùng nha hoặc nhé; muốn lịch sự thì dùng dạ ở đầu câu hoặc ạ đứng riêng". Sửa luôn các câu mẫu. Dòng luật ở bước xin chiều cao cân nặng cũng cấm cả "nha ạ".
+  - `lib/replyDedupe.js` (`fixUnitWords`, chạy lúc gửi tin cho mọi đường gửi của bot): "nha / nhá / nhé / nhe + ạ" thành chỉ còn "nha / nhé...". "Dạ vâng ạ", "em nhận được rồi ạ", "nha, chị ạ" giữ nguyên.
+  - Câu cứng trong `route.js`, `lib/nudge.js`, `lib/adviceConfirm.js`, `lib/attributes.js`, `lib/contactAsk.js`, `lib/laterStop.js` (chú thích): bỏ chữ "ạ" thừa. Test `contactAsk.test.mjs` cập nhật theo.
+- Không đổi: tin cũ trong lịch sử chat có "nhé ạ" vẫn được nhận diện bình thường (các test dùng "nhé ạ" làm dữ liệu vào vẫn đạt).
+- Chạy toàn bộ: 495 đạt, 16 lỗi sẵn có (cùng danh sách trước khi sửa, do sandbox thiếu thư viện và các lỗi nền từ trước). Không có lỗi mới.
+
+## 37. Khách 59kg mà bot tư vấn size 2XL (25/11/2026)
+
+- Hiện tượng (sản phẩm "Chân váy 3 tầng"): khách nhắn "Cao 145 nặng 59", bot trả lời "mặc size 2XL, dài 75cm". Bảng của chủ shop ghi L: 54–60kg, 2XL: 68–75kg nên đúng phải là size L. Khách cãi "chị chưa nặng tới 60 mà" bot mới đổi sang L.
+- Nguyên nhân: không có đoạn code nào đổi cân nặng thành size. Cả dòng chữ "S: 37-46kg M:47–53kg L: 54–60kg ..." được đưa cho AI tự so số, mà AI chạy nhanh (log "suy nghĩ 0") nên so nhầm. Code chỉ kiểm tra size AI nói có nằm trong danh sách (S, M, L, XL, 2XL) hay không, không kiểm tra có hợp cân nặng không.
+- Đã sửa:
+  - `lib/sizeByWeight.js` (file mới): đọc các khoảng kg trong ô "Cách chọn" (`weightRanges`), lấy cân nặng khách nói gần nhất (`weightFromMessages`, đọc được "nặng 59", "59kg", "53" trả lời trơn), tính size đúng (`sizeForWeight`).
+  - `app/api/webhook/route.js`: trước khi gọi AI dặn thẳng "khách nặng 59kg → Size = L" (`sizeAdviceNote`); sau khi AI trả lời, nếu AI nói MỘT size khác bảng thì tự đổi lại thành size đúng trước khi gửi (`fixSizeByWeight`, chạy cả sau lần AI viết lại).
+  - `lib/botPrompt.js`: thêm luật "size phải là size có khoảng kg chứa cân nặng khách" (bản chính + bản gọn cho Groq).
+- Không sửa khi: khách tự nói size ("XL là đc"), khách hỏi về một size ("2xL 68kg có rộng không"), tin liệt kê nhiều size ("có size S, M, L, XL, 2XL"), cân nặng vượt bảng (trên 75kg), khách nói 2 con số cân nặng khác nhau, ô "Cách chọn" không ghi khoảng kg (bot chạy như cũ).
+- Cách ghi bảng để hệ thống đọc được: mỗi size một khoảng, dạng `L: 54–60kg` (dấu gạch `-`, `–`, `—` hoặc `~` đều được).
+- Test: `tests/sizeByWeight.test.mjs` (11 test), gồm đúng ca 1m45 59kg.
+
+## 38. Khách nói "đẹp thì mua thêm màu trắng" bot ghi luôn màu trắng vào đơn (25/11/2026)
+
+- Hiện tượng: khách lấy váy đen, rồi nhắn "Về mặt (mặc) đẹp thì mua thêm cái màu trắng" và "Nhận về mặt đẹp mới mua thêm màu trắng". Bot hiểu là đã mua, ghi màu Đen + Trắng, báo đơn 2 váy 360k. Khách phải nhắn "Chỉ lấy 1 cái màu đen thôi", chủ shop sửa tay còn 195k.
+- Nguyên nhân: code đã có luật nhận khách do dự (`hesitate.js`) và hẹn nhắn sau (`laterStop.js`) nhưng chưa có luật nào nhận "mua thêm CÓ ĐIỀU KIỆN" (đẹp thì mua, nhận về ưng mới mua). Cả bộ đọc màu lẫn AI thấy "mua thêm màu trắng" nên coi là đã chọn.
+- Đã sửa:
+  - `lib/laterBuy.js` (file mới): `splitLaterBuy` / `dropLaterBuy` bỏ đúng cái vế mua thêm có điều kiện ra khỏi chữ mà luật đọc đơn nhìn thấy (4 dạng: "đẹp/ưng/vừa... thì/mới mua thêm", "nhận về... mới mua", "lần sau mua thêm", "nếu... mua thêm"). Vế khác trong cùng tin vẫn đọc ("Lấy màu đen, đẹp thì mua thêm màu trắng" → chỉ còn "Lấy màu đen,").
+  - Gắn vào `lib/attributes.js` (`attributeStatus`), `lib/orderFacts.js` (`deriveOrderFacts`: tin báo đơn và đơn lưu), và `app/api/webhook/route.js` (đọc đơn của AI: màu trắng AI ghi thêm bị loại vì "khách không nhắc"; đọc số lượng).
+  - `route.js` + `lib/botPrompt.js`: dặn AI không ghi món đó vào đơn, không tính 2 cái, chỉ đáp nhẹ "dạ vâng, chị nhận hàng ưng thì nhắn em lên thêm đơn nha" (`laterBuyTurnNote`).
+- Không coi là mua thêm có điều kiện: "lấy thêm cái trắng nữa", "cho chị mua thêm 1 cái trắng" (mua thêm thật), điều kiện về giá ("bớt thì mua thêm", "miễn ship thì lấy thêm" → do bảng giá mặc cả lo), "váy đẹp thì lấy màu đen" (không có chữ thêm/tiếp/nữa).
+- Test: `tests/laterBuy.test.mjs` (8 test), gồm đúng 2 tin thật của khách và đơn lưu.
+- Chạy toàn bộ: 542 đạt, 17 lỗi sẵn có (cùng danh sách ở bản gốc: test key trả phí Gemini, khach_da_cho, 1 test "nối câu xin"). Không có lỗi mới. `next build` thành công.
+
+## 39. Khách nhắn "Gửi bản màu" bot không gửi ảnh, chủ shop phải gửi tay (25/11/2026)
+
+- Hiện tượng: khách nhắn "Gửi bản màu" (gõ thiếu g, đúng là "bảng màu"). Bot trả lời chữ "Dạ em gửi chị xem bảng màu váy bên shop nhé" nhưng KHÔNG có ảnh; chủ shop phải gửi 2 ảnh bằng tay (log: dòng "Echo từ chủ Page ... attachments: 2").
+- Log: AI đã hiểu đúng ("khách xin xem bảng màu, shop gửi ảnh tổng hợp màu", `send_catalog: true`) nhưng ngay sau đó có dòng "Chặn gửi ảnh: khách không xin xem ảnh: Gửi bản màu".
+- Nguyên nhân (2 lớp):
+  1. Bộ chặn ảnh trong `route.js` (`unaskedImages` / `blockImages`) chỉ cho gửi khi khách có chữ ảnh/hình/xem/video hoặc `isCatalogQuestion` (lib/products.js) nhận ra câu xin bảng màu. `isCatalogQuestion` nhận "bảng màu", "xem màu", "gửi màu" nhưng KHÔNG nhận "bản màu" → coi là khách không xin ảnh → bỏ luôn quyết định gửi ảnh của AI.
+  2. Khi chặn ảnh, code không bỏ câu bot vừa hứa "em gửi chị xem bảng màu" → khách thấy hứa suông.
+- Đã sửa:
+  - `lib/products.js` (`isCatalogQuestion`): nhận thêm "bản màu", "bản mầu", "bnag/bagn màu".
+  - `lib/imageAsk.js` (file mới): `catalogAskByAi` — AI đã đặt `send_catalog = true` VÀ tin khách có nhắc màu/mẫu kèm chữ gửi/xem/xin/cho thì KHÔNG chặn (kể cả khi khách gõ sai kiểu khác); tin đang có SĐT/địa chỉ (chốt đơn) thì không áp dụng. `dropImagePromises` — ảnh vẫn bị chặn mà tin có câu hứa gửi ảnh/bảng màu thì bỏ câu đó, giữ phần còn lại (rỗng thì còn "Dạ vâng ạ.").
+  - `app/api/webhook/route.js`: dùng 2 hàm trên ngay trong đoạn chặn ảnh (`catalogByAi`, và khối "Ảnh bị CHẶN ... bỏ câu hứa suông"). Các trường hợp riêng cũ (khách tự gửi ảnh, xin ảnh người mẫu, ảnh đã gửi rồi) giữ nguyên.
+- Test: `tests/imageAsk.test.mjs` (4 test), gồm đúng câu "Gửi bản màu".
+- Chạy toàn bộ: 546 đạt, 17 lỗi sẵn có (cùng danh sách ở bản gốc), không có lỗi mới. `next build` thành công.
+
+## 40. Khách hỏi vòng bụng, bồi hỏi "chọn giúp em màu và chiều dài váy" thay vì xin chiều cao cân nặng (26/11/2026)
+
+- Hiện tượng (khách Di Dung): khách hỏi "Vòng bụng 104cm mặc vừa không shop", bot trả lời đúng (1 tin, không hỏi gì thêm). Khoảng 2 phút sau có thêm tin "Chị chọn giúp em màu và chiều dài váy chị muốn lấy ạ?" trong khi khách CHƯA đưa chiều cao cân nặng (phải xin chiều cao cân nặng trước, màu sau).
+- Nguyên nhân: tin thứ hai là tin nhắn BỒI (log webhook lúc 14:01 chỉ có 1 tin trả lời; câu này không có trong cài đặt chủ shop). Trong `lib/nudge.js`, câu hỏi soạn sẵn đúng mục thiếu (`buildAttrAsk`) chỉ chạy khi các tin gần nhất của shop có câu hỏi về thuộc tính ("thuoc tinh" nằm trong `pending`). Khi các tin gần nhất của shop không có câu hỏi nào, bồi rơi sang nhánh "câu chốt": dùng câu chủ shop cài sẵn (nếu có) hoặc nhờ AI viết 1 câu chốt. Nhánh đó không xem bảng thuộc tính nên AI tự viết "màu và chiều dài váy", bỏ qua bước xin chiều cao cân nặng.
+- Đã sửa (`lib/nudge.js`): có bảng thuộc tính và còn mục chưa chốt (size / chiều dài / màu) thì bồi luôn soạn câu hỏi đúng mục thiếu theo thứ tự của chủ shop (bộ "kích thước" → "Chị cho em xin chiều cao cân nặng để em chọn váy nha?"; thiếu mỗi màu → hỏi màu), KHÔNG nhờ AI và KHÔNG dùng câu chốt cài sẵn. Đủ mục mà chưa có SĐT thì vẫn xin SĐT + địa chỉ như cũ.
+- Test: `tests/nudgeAttrAsk.test.mjs` (4 test), gồm đúng ca vòng bụng 104cm.
+- Chưa sửa (chủ shop dặn tạm bỏ): khách dùng chữ "M" thay "mình" bị đọc thành size M; "3xl" bị đọc thành XL; bot xin SĐT khi còn thiếu màu.
+- Chạy toàn bộ: 550 đạt, 17 lỗi sẵn có (cùng danh sách ở bản gốc), không có lỗi mới.
+
+## 41. Khách gửi ĐỊA CHỈ + SĐT bằng ảnh chụp: bot đọc được nhưng không lưu số, không tự tạo đơn (26/11/2026)
+
+- Hiện tượng (khách Hue Hue): shop xin SĐT + địa chỉ, khách gửi 1 ảnh chụp ghi chú "Số 163 Đg phạm khắc vinh, P Nam Cường, Tp Yên Bái, Dt 0818686370". Bot trả lời "dạ em nhận được thông tin rồi ạ" (log cho thấy AI đã đọc đúng địa chỉ trong ảnh) nhưng hồ sơ khách KHÔNG có số điện thoại (không hiện "có SĐT" ở danh sách khách), bot không tự tạo đơn nháp; chủ shop phải bấm "Tạo đơn" và gõ tay SĐT + địa chỉ.
+- Nguyên nhân (2 chỗ):
+  1. `verifyCustomerInfo` (route.js) chỉ nhận SĐT/địa chỉ AI điền nếu chúng có trong CHỮ khách nhắn (chống AI bịa). Tin chỉ có ảnh thì chữ rỗng → SĐT và địa chỉ AI đọc từ ảnh bị bỏ.
+  2. Tự tạo đơn (`syncAutoOrder`) chỉ chạy khi tin khách có chữ SĐT (`extractPhone(text)`), nên ảnh chụp SĐT không kích hoạt.
+- Đã sửa:
+  - `lib/imageContact.js` (file mới): `acceptImageContact` — khi lượt này khách có gửi ảnh VÀ trong vài tin shop gần nhất có xin SĐT/địa chỉ/thông tin nhận hàng, thì nhận SĐT (đúng 10 số di động 03/05/07/08/09, chấp nhận +84/84) và địa chỉ (có số nhà, hoặc ít nhất 2 từ chỉ đường/phường/quận; chỉ tên tỉnh/thành thì không) mà AI đọc từ ảnh.
+  - `app/api/webhook/route.js`: `verifyCustomerInfo` nhận thêm `imageEvidence` (khách có gửi ảnh); sau khi trả lời xong, nếu tin khách chỉ có ảnh thì lấy SĐT vừa lưu trong hồ sơ để gọi `syncAutoOrder` → tự tạo đơn nháp như khi khách gõ số.
+- Không nhận từ ảnh khi shop chưa xin SĐT/địa chỉ (tránh AI đọc nhầm số trên ảnh hàng, ảnh feedback), số sai dạng (số bàn 02..., 11 số, thiếu số), hoặc địa chỉ chỉ là tên tỉnh/thành.
+- Test: `tests/imageContact.test.mjs` (5 test), gồm đúng ảnh "Số 163 Đg phạm khắc vinh ... 0818686370".
+- Chạy toàn bộ: 555 đạt, 17 lỗi sẵn có (cùng danh sách ở bản gốc), không có lỗi mới. `next build` thành công.
+
+## 42. Khách hỏi đi hỏi lại cùng một mối lo (phí ship/hoàn hàng, chất vải): bot mỗi lần giải thích một kiểu (27/11/2026)
+
+- Hiện tượng: khách hỏi về chất vải ("Vãi mềm ko zậy", "vãi ko xinh", "Thô") và phí ship khi hoàn hàng ("C trả lại mất lòng nha", "Trả zề ko trả ship đâu đó", "Ko đc mấy 30k ship"). Bot trả lời 3 lần cho mỗi chủ đề, mỗi lần một câu khác ("hoàn hàng thoải mái", "hỗ trợ phí ship hoàn", "bên em hỗ trợ phí ship hoàn hàng") → khách không yên tâm (nghe như chỉ hỗ trợ một phần), còn bực thêm. Chủ shop muốn: từ lần thứ 2, 3... bot đáp thẳng theo lời khách + nội dung sản phẩm, vd "Dạ vâng, bên em hoàn toàn miễn phí ship, chị không mất tiền gì hết ạ".
+- Nguyên nhân: (1) `lib/botPrompt.js` dặn "khách hỏi lại điều đã trả lời: trả lời lại ngắn bằng cách nói khác" → mỗi lần AI đổi cách nói thay vì khẳng định; (2) dặn "không nhắc lại nguyên lời khách" nên AI không nói thẳng "không mất 30k"; (3) hệ thống không đếm khách nhắc lại lần thứ mấy.
+- Đã sửa:
+  - `lib/repeatConcern.js` (file mới): đếm số tin khách (16 tin gần nhất) nói về cùng 1 chủ đề: ship/hoàn hàng/đổi trả, chất vải/chất liệu, size vừa không, hàng thật/giống hình. Từ lần thứ 2 trả về lời dặn cho AI (`repeatConcernNote`): KHÔNG giải thích lại, chỉ 1 tin ngắn (~25 từ), không hỏi thêm màu/size/SĐT, không giục chốt. Chủ đề khách ĐÒI điều shop đồng ý được (ship/hoàn hàng) → đáp "Dạ vâng, ...", được dùng lại chữ của khách, chỉ khẳng định "miễn phí hoàn toàn" khi Nội dung sản phẩm ghi đúng vậy. Chủ đề khách CHÊ/NGHI NGỜ (vải, size, hàng thật) → KHÔNG đáp "vâng", bác lại bằng 1-2 đặc điểm thật trong Nội dung.
+  - `app/api/webhook/route.js`: tính `repeatNote` mỗi lượt và ghép vào `promptNotes` (log: "Khách nhắc lại mối lo: ...").
+  - `lib/botPrompt.js`: sửa 3 dòng lời dặn (lần đầu hỏi lại thì nói cách khác; từ lần 2 thì khẳng định thẳng; được dùng lại chữ khách khi nhắc lại mối lo).
+- Dùng chung cho mọi sản phẩm: bot chỉ dặn CÁCH trả lời, nội dung lấy từ Nội dung / Lưu ý của chính sản phẩm khách đang hỏi; sản phẩm chưa ghi chính sách thì bot không hứa thêm.
+- Test: `tests/repeatConcern.test.mjs` (5 test), gồm đúng đoạn chat vải và ship của khách (đếm 1→2→3→4).
+
+## 43. Khách đã đưa địa chỉ mà chưa có SĐT: bot xin SĐT liên tục; khách phân vân màu thì bot "cần thì nhắn em" (28/11/2026)
+
+- Hiện tượng: khách đưa địa chỉ, bot xin SĐT (đúng). Sau đó khách đổi size ("Em gửi cho c cỡ M"), lo dáng người ("Bụng to mông to") → bot trả lời xong lại xin SĐT. Khách "đang phân vân màu trắng vs màu kem" → bot tư vấn xong kết "chị cứ thong thả chọn, cần em tư vấn thêm thì nhắn em nha" (nghe như đuổi khách). Chủ shop muốn: xin đúng 1 lần rồi chỉ tư vấn, việc xin lại do tin nhắn bồi lo; không spam; nhưng cũng đừng để mãi mà thiếu → sau ~4 lần bot trả lời thì tự xin lại 1 câu, không chờ bồi; khách phân vân thì tư vấn để khách chọn màu.
+- Nguyên nhân:
+  1. `skipAskClean` (route.js) bật hễ AI có điền SĐT/địa chỉ vào `customer_info` ở lượt đó. AI chép lại địa chỉ đã lưu ở mọi lượt sau → từ khi khách đưa địa chỉ, bộ lọc chống hỏi lặp bị tắt hết → câu xin SĐT lọt qua mỗi lượt.
+  2. `isWorryText` (replyDedupe.js) chỉ nhận lo dáng người khi có động từ ("bụng to mặc được không"); "Bụng to mông to" không được nhận nên luật "lo lắng thì chỉ trấn an, không xin gì thêm" không chạy.
+  3. Lời dặn khi khách phân vân màu (attributes.js) bảo AI "kết bằng câu mở nhẹ nhàng cho khách thong thả (vd chị cứ thong thả chọn, cần em tư vấn thêm thì nhắn em nha), KHÔNG kết thúc bằng câu hỏi bắt khách chốt"; chốt chặn `softenPushyChoice` còn cố tình GIỮ các câu kiểu đó và dùng chính câu đó làm câu thay thế; tin bồi khi phân vân cũng kết "Cần em tư vấn thêm thì chị cứ nhắn em nha".
+- Đã sửa:
+  - `app/api/webhook/route.js`: `gaveContactThisTurn` (khách THẬT SỰ vừa đưa SĐT/địa chỉ bằng chữ hoặc ảnh ở lượt này) — `skipAskClean` chỉ bật khi có cái này, không còn bật chỉ vì AI chép lại thông tin đã lưu. Thêm khối "xin theo nhịp" (`cadenceAskAdded`).
+  - `lib/contactCadence.js` (file mới): `repliesSinceContactAsk` đếm số lượt bot đã đáp kể từ lần xin SĐT/địa chỉ gần nhất (tin bồi cũng tính là một lần xin, mỗi cụm tin khách liên tiếp có bot đáp = 1 lượt); `contactAskDue` đến lần thứ 4 (đổi bằng biến môi trường `CONTACT_ASK_EVERY`, 0 = tắt) thì bot bỏ câu xin của AI và thêm đúng 1 câu xin phần còn thiếu (`cadenceContactAsk`, đổi cách nói so với tin gần đây), rồi đếm lại từ đầu. Hoãn sang lượt sau khi: khách đang lo/chê/phân vân/hẹn gửi sau/nhắc lại mối lo, còn thiếu màu/size, hoặc khách vừa đưa SĐT/địa chỉ.
+  - `lib/replyDedupe.js`: `isWorryText` nhận thêm "bụng to", "mông to", "mình hơi mập"... (không cần động từ).
+  - `lib/attributes.js`: lời dặn khi phân vân → "TƯ VẤN ĐỂ KHÁCH CHỐT": nêu ngắn điểm khác nhau, gợi ý MỘT lựa chọn kèm lý do thật, hỏi nhẹ 1 câu nêu đúng lựa chọn đó; cấm câu "cần thì nhắn em"; vẫn không xin SĐT/địa chỉ lượt đó. `softenPushyChoice`: bỏ câu "thong thả / cần em tư vấn thêm thì nhắn em", giữ câu gợi ý đúng 1 màu, bỏ câu hỏi chọn giữa nhiều màu; câu thay thế = "Chị hay mặc tông nào hơn để em gợi ý giúp chị chọn giữa trắng và kem nha?". Tin bồi khi phân vân dùng câu tư vấn tương tự.
+- Chưa sửa (chủ shop dặn bỏ qua): tin "Dạ." trơ trọi sau khi bộ lọc cắt câu hỏi màu; địa chỉ viết tắt ("ph", "ng", "bt") không được nhận; "M" = "mình" bị đọc thành size M.
+- Test: `tests/contactCadence.test.mjs` (7 test, gồm đúng đoạn chat đếm 0→1→2→3 rồi xin lại ở lần 4), `tests/undecidedAdvise.test.mjs` (7 test).
+- Chạy toàn bộ: 574 đạt, 17 lỗi sẵn có (cùng danh sách ở bản gốc), không có lỗi mới. `next build` thành công, quét `no-undef` không báo biến thiếu.
+
+## 44. Khách nhắn "M 40" (M = mình), thiếu màu sau khi nhận SĐT, tin bồi cho khách đã chọn đủ nhưng còn lo (29/11/2026)
+
+**Lỗi 1: "M 40" bị đọc là size M**
+- Hiện tượng (khách Nguyen Vuong): shop xin chiều cao cân nặng, khách nhắn "M 40" (= "mình 40kg"). Bot hỏi chiều dài 75/85/92cm rồi xin chiều cao, không báo size S (40kg theo bảng); khách tự sửa "Sai s dài 75".
+- Nguyên nhân: `matchValues` (attributes.js) đọc chữ "M" đứng một mình thành size M khi shop vừa hỏi mục đó → `Size=chosen(M)`; số 40 không có "kg" nên không được nhận là cân nặng → bot tưởng đã chọn size nên nhảy sang hỏi chiều dài.
+- Đã sửa: `lib/mNumber.js` (file mới). `maskPronounM`: chữ "m" đứng trước một con số hoặc trước cao / nặng / eo / bụng / mông / sợ / lo / hơi / rất / muốn / đang là "mình", không tính size M (có chữ size/sz/cỡ ngay trước thì vẫn là size M); gắn vào đầu `matchValues`. `ambiguousMNumber`: tin khách CHỈ là "M" + số không đơn vị trong khoảng 30–99 (vd "M 40", "m40", "M 48 ạ") vừa có thể là 40kg vừa có thể là 1m40 → `route.js` HỎI LẠI theo ý chủ shop: "Dạ chị cho em hỏi M40 là chị cao 1m40 hay nặng 40kg vậy ạ?" (không đoán, không gọi AI nghĩ tiếp; chỉ khi shop đang xin chiều cao/cân nặng).
+- Không đổi: "size M", "M", "sz m", "lấy M", "size M 48kg" vẫn là size M; "M 40kg" là cân nặng; "M 155" là chiều cao.
+
+**Lỗi 2: bot báo "nhận được SĐT rồi" mà không xin màu còn thiếu**
+- Hiện tượng: khách đưa địa chỉ rồi SĐT, còn thiếu màu; bot nói "dạ em nhận được số điện thoại rồi ạ" và dừng; chủ shop phải nhắn tay "Chị lấy chân váy màu nào ạ".
+- Nguyên nhân: khi khách đưa nốt nửa thông tin liên hệ, code chỉ biết thêm câu xin SĐT/địa chỉ còn thiếu, không biết thêm câu xin MÀU/SIZE còn thiếu; câu hỏi màu lại bị bộ lọc chống hỏi lặp chặn (đã hỏi trước đó) và tin bồi chưa kịp chạy.
+- Đã sửa (`route.js`, `attrAskAfterContactAdded`): khi khách VỪA đủ SĐT + địa chỉ ở lượt này mà còn thiếu màu / size / chiều dài (và khách không đang phân vân/lo lắng/hẹn gửi sau) → bot giữ câu "nhận được rồi" và thêm luôn câu hỏi mục còn thiếu bằng câu chủ shop đã cài (`buildAttrAsk`); câu này không bị bộ lọc chống hỏi lặp cắt.
+
+**Lỗi 3: tin bồi cho khách đã chọn đủ nhưng từng lo ngại (khách Nguyễn Hiên)**
+- Hiện tượng: khách chọn xong váy/màu/size, nhắn lo "M sợ to ý", bot trấn an, khách im lặng; tin bồi chỉ xin lại SĐT + địa chỉ; chủ shop phải nhắn tay.
+- Đã sửa: `lib/doubtNudge.js` (file mới) + `lib/nudge.js`: khách đã chọn ĐỦ, chưa có SĐT, từng nhắn lo ngại/băn khoăn SAU KHI shop bắt đầu xin SĐT/địa chỉ → tin bồi = "Chị còn băn khoăn gì không ạ, em lên đơn cho chị nhé!" (không qua AI, đổi cách nói nếu vừa dùng). Chỉ bồi câu này MỘT lần; khách vẫn im thì lần bồi sau quay lại xin SĐT/địa chỉ bình thường. Khách không lo ngại gì thì bồi như cũ.
+
+- Test: `tests/mNumber.test.mjs` (6), `tests/doubtNudge.test.mjs` (6, gồm đúng đoạn chat Nguyễn Hiên chạy qua `composeNudge`), `tests/contactThenAttr.test.mjs` (3).
+- Chạy toàn bộ: 589 đạt, 17 lỗi sẵn có (cùng danh sách ở bản gốc), không có lỗi mới. `next build` thành công, quét `no-undef` không báo biến thiếu.
+- Chưa làm (chủ shop dặn để lại): để AI tự đánh dấu "khách đang băn khoăn"; mở chặn hỏi mục kế tiếp khi khách chỉ không phản đối đề xuất của shop; "1,5m" bị đọc thành size M (đã được sửa một phần: tin có "M" + số không còn thành size M, nhưng "cao 1,5m" riêng lẻ chưa).
+
+
+## 45. Chỉnh thời gian giả gõ: tin đầu 0,75s, tin thứ 2 1,25s, tin lên đơn 2s (30/11/2026)
+
+- Yêu cầu của chủ shop: tin nhắn đầu bot giả gõ 0,75s; nếu có tin thứ 2 thì 1,25s; tin lên đơn giả gõ 2s. (Trước đó: mọi tin đều 1s.)
+- Đã sửa:
+  - `lib/typingDelay.js` (file mới): `typingDelayMs(index, text)` — tin lên đơn (có dòng "SĐT: ...", `looksLikeOrderBlock`) = 2000ms dù là tin thứ mấy; còn lại tin đầu = 750ms, tin thứ 2 trở đi = 1250ms. Cố định, không lệch ngẫu nhiên. Đổi bằng biến môi trường (ms): `TYPING_FIRST_MS`, `TYPING_NEXT_MS`, `TYPING_ORDER_MS`.
+  - `app/api/webhook/route.js` (`sendTexts`): dùng `typingDelayMs`; bỏ các hằng cũ `TYPING_MIN_MS/MAX_MS/PER_CHAR_MS`, `SECOND_MSG_HOLD_MS`, `SECOND_MIN_MS/MAX_MS`, `humanJitter`, `clampMs`. Tin đầu vẫn tính từ lúc bắt đầu "đang gõ" (AI soạn lâu hơn thì gửi ngay khi soạn xong); tin thứ 2 trở đi chờ đủ thời gian rồi mới gửi. Các kiểm tra "khách nhắn thêm thì hủy" giữ nguyên.
+- Câu chốt "Đơn hàng giao trong khoảng 3-4 ngày..." gửi sau bảng đơn tính là tin thứ 2 → 1,25s.
+- Không đổi: tin bồi (nudge), gửi ảnh (600ms giữa các ảnh).
+- Test: `tests/typingDelay.test.mjs` (4 test). Toàn bộ: 543 đạt, 19 lỗi sẵn có (giống hệt bản gốc upload), không có lỗi mới.
+
+## 46. Khách nói chiều dài không có trong bảng (vd 70cm): bot hỏi lại nghe máy móc (30/11/2026)
+
+- Hiện tượng: khách nói 70cm trong khi váy chỉ có 75/85/92cm, bot trả đúng một câu mẫu cứng: "Dạ chiều dài bên em có 75cm, 85cm và 92cm ạ. Ý chị là chọn chiều dài 75cm đúng không chị?" — đọc như đọc bảng, không nhắc gì đến con số khách vừa nói. Chủ shop muốn bớt máy móc.
+- Nguyên nhân: `buildConfirmAsk` (lib/attributes.js) chỉ có 1 khuôn câu cố định (liệt kê cả danh sách + "Ý chị là chọn ... đúng không"), câu hỏi lại là 1 khuôn ngắn duy nhất.
+- Đã sửa (`lib/attributes.js`): vẫn do HỆ THỐNG soạn (không để AI tự chốt, không ghi nhận số lạ vào đơn — luật cũ giữ nguyên), nhưng nói như người thật: nhắc ĐÚNG con số khách nói, báo là chưa có, đưa số gần nhất rồi hỏi lấy số đó nhé. Ví dụ:
+  - "Dạ 70cm thì bên em chưa có ạ, gần nhất là 75cm. Chị lấy chiều dài 75cm nha chị?"
+  - "Chị ơi 83cm thì em chưa có, 85cm là gần nhất thôi ạ. Chị lấy chiều dài 85cm nhé?"
+  - "Dạ 70cm bên em chưa có chị ơi, bên em có 75cm, 85cm và 92cm ạ. Chị lấy chiều dài 75cm cho gần nhất nha?"
+  - Có 3 kiểu nói, xoay theo con số khách đưa (cùng số thì cùng kiểu). Khách chưa trả lời mà phải hỏi lại (tin bồi...) thì đổi sang kiểu khác, cuối cùng là câu ngắn "Vậy chị lấy chiều dài 75cm nha chị?", hết kiểu thì không hỏi nữa (không lặp nguyên văn). Khách nhắn số trần "83" thì ghi "83cm". Sản phẩm cấm xưng hô dùng "shop/mình".
+  - Tên thuộc tính ("chiều dài") phải nằm trong CÂU HỎI (câu có dấu ?): hệ thống chỉ biết khách đang trả lời về mục nào khi câu hỏi có tên mục (`askedAttrSet`). Nhờ vậy khách trả trơn "85", "không, 85" vẫn được hiểu là chọn chiều dài 85cm; "ok / đúng rồi" chốt đúng số đã hỏi.
+  - Dặn AI (`needText`, trường hợp chờ xác nhận): bỏ câu mẫu "Ý khách là chọn ... đúng không?", thay bằng dặn nói tự nhiên.
+- Không đổi: cách nhận ra số ngoài bảng (`offeredOutOfList`), việc chưa xin SĐT/địa chỉ và chưa lên đơn cho tới khi khách xác nhận giá trị hợp lệ.
+- Test: `tests/confirmAskRepeat.test.mjs` viết lại (8 test, gồm mọi kiểu câu × mọi kiểu khách trả lời "85" / "không, 85" / "85cm" / "đúng rồi"), `tests/attributes.test.mjs` sửa câu mẫu theo hàm. Toàn bộ: 547 đạt, 19 lỗi sẵn có (giống hệt bản gốc upload), không có lỗi mới.
+- Chưa làm (cùng kiểu máy móc, chủ shop chưa yêu cầu): câu hỏi "M40 là chị cao 1m40 hay nặng 40kg" (`mNumberClarifyAsk`), các câu xin SĐT/địa chỉ cố định.
+
+## 47. Khách nói chiều dài không có trong bảng mà CHƯA cho chiều cao: bot phải xin chiều cao để chọn giúp (30/11/2026)
+
+- Yêu cầu của chủ shop (nối tiếp mục #46): khách nói số lạ (vd 70cm) mà chưa cho chiều cao thì bot xin chiều cao để chọn chiều dài, không chỉ đoán "số gần nhất".
+- Cách hoạt động (`lib/attributes.js`):
+  - Khi khách nói số ngoài bảng cho mục chọn THEO số đo (cách chọn có "theo chiều cao" / "cân nặng") mà khách CHƯA đưa số đo đó → ghi `pending.noBodyYet = true`. Bot xin đúng số đo còn thiếu (`bodyToAsk`: chiều cao / cân nặng / cả hai, mục "cặp" mà khách mới nói một nửa thì xin nốt nửa còn lại), có nhắc con số khách nói. Ví dụ:
+    - "Dạ 70cm thì bên em chưa có ạ. Chị cho em xin chiều cao để em chọn chiều dài vừa nhất cho chị nha?"
+    - "Chị ơi 70cm bên em chưa có, bên em có 75cm, 85cm và 92cm ạ. Chị cho em xin chiều cao để em tư vấn chiều dài hợp nhất nha?"
+    - Có 3 kiểu + câu ngắn "Chị cho em xin chiều cao nha chị?", hỏi lại thì đổi kiểu, hết thì thôi (như #46).
+  - Khách ĐÃ cho chiều cao từ trước, hoặc mục chiều dài không chọn theo số đo → giữ cách cũ (hỏi số gần nhất, "Chị lấy chiều dài 75cm nha chị?").
+  - Khách đưa chiều cao sau đó (1m60, "mình cao 1m6", 160...) → bỏ số lạ 70cm, mục chuyển sang trạng thái "đã có số đo" để AI tư vấn chiều dài hợp theo cách chọn của shop; không tự chốt gì thay khách.
+  - Khách nhắn "ok / dạ / đúng rồi" ngay sau câu xin chiều cao → KHÔNG chốt 75cm (bot chưa gợi ý số nào). Nhưng nếu câu hỏi gần nhất của shop đã hỏi lấy đúng 1 số gần nhất (câu kiểu cũ) thì "ok/đúng" vẫn chốt số đó như trước.
+  - Khách chọn thẳng giá trị có trong bảng ("85", "85cm", "không, 85") → nhận bình thường.
+  - Dặn AI (`needText`) có nhánh riêng cho trường hợp này; `app/api/webhook/route.js` và tin bồi (`buildAttrAsk`) truyền số đo khách đã cho vào `buildConfirmAsk`.
+- Test: `tests/confirmNeedHeight.test.mjs` (9 test). Toàn bộ: 556 đạt, 19 lỗi sẵn có (giống hệt bản gốc upload), không có lỗi mới.
+
+## 48. Chốt đơn xong bot không tự tắt + bot gửi 2 tin trùng ý khi khách nói số đo (05/12/2026)
+
+### 48a. Chốt đơn xong không tự tắt bot
+- Hiện tượng: khách Đoàn Thủy gửi SĐT, bot gửi bảng "Em lên đơn ạ: ..." nhưng KHÔNG gửi câu "Đơn hàng giao trong khoảng từ 3-4 ngày chị để ý điện thoại giúp em nha" → bot không tắt, khách nhắn tiếp ("Mình dc kiểm tra hàng k đấy bạn", "Hàng chất lượng kém là m trả lại nhé") bot vẫn trả lời.
+- Điều kiện tắt bot (giữ nguyên): bảng đơn đã gửi thành công RỒI câu chốt cũng gửi thành công (`closingSent`) và công tắc `offAfterOrder` không tắt.
+- Nguyên nhân tìm được (log Vercel không có dòng "Đã gửi câu chốt đơn → tắt bot với khách này."):
+  1. **Chính (lỗi code)**: `app/api/webhook/route.js`, vòng `sendTexts` kiểm tra `superseded()` ("khách vừa nhắn thêm → dừng") trước MỖI tin, kể cả câu chốt. Bảng đơn gửi xong, đến lúc gửi câu chốt (chờ giả gõ ~1,25 giây) mà khách nhắn thêm đúng khoảng đó → `return false` → câu chốt bị bỏ, `closingSent` không bao giờ true, và đoạn tắt bot nằm SAU vòng lặp nên bị bỏ luôn. Lượt sau (trả lời tin mới của khách) là tin thường nên không bao giờ gửi lại câu chốt. Khách gõ nhanh ngay sau khi gửi SĐT (khi đang thấy "đang gõ") là hay dính nhất.
+  2. **Phụ (cấu hình/đọc chữ)**: câu chốt chỉ có khi hệ thống đọc ra "số ngày giao" từ ô "Thông tin shop" (`parseDeliveryDays`, `lib/orderContext.js`). Trước đây câu phải có chữ giao/ship/vận chuyển cùng câu với số ngày; kiểu "Ship COD toàn quốc. Thời gian nhận hàng 3-4 ngày" (số ngày ở câu khác, chỉ có chữ "nhận hàng") đọc ra rỗng → không có câu chốt → không tắt bot. Đã loại trừ: bộ lọc "bỏ câu xin lại thông tin" KHÔNG cắt nhầm câu chốt (có chữ "điện thoại" nhưng đã thử, giữ nguyên).
+- Đã sửa:
+  - Câu chốt đi liền sau bảng đơn đã gửi thì LUÔN gửi nốt, không bị `superseded()` chặn (`isClosingLine`).
+  - Việc tắt bot tách thành hàm `turnOffIfClosed()`, gọi cả khi vòng gửi thoát sớm và khi gửi xong.
+  - Khách nhắn tin ngay lúc bot vừa tự tắt (chờ khóa xong thấy bot đã tắt) → báo chủ shop qua Telegram (`notifyBotOffMessage`) thay vì im lặng; tin vẫn lưu để chủ shop trả lời tay.
+  - `parseDeliveryDays` đọc thêm câu có chữ "nhận hàng / tới nơi / đến nơi / về tới" (vẫn bỏ số ngày đổi trả, hoàn, bảo hành...).
+- Không đổi: shop KHÔNG ghi thời gian giao hàng ở đâu cả thì vẫn không có câu chốt, bot không tự tắt (theo thiết kế cũ, test `orderClose.test.mjs`); đơn chỉ "cập nhật" không gửi lại câu chốt.
+- Cách kiểm tra trên Vercel Logs sau khi chốt đơn: phải thấy dòng `Đã gửi câu chốt đơn → tắt bot với khách này.` Không thấy → xem ô Thông tin shop đã có câu "giao hàng 3-4 ngày" chưa.
+
+### 48b. Khách nói "cao 1m55 nặng 45kg, size S vừa k" → bot gửi 2 tin cùng ý
+- Hiện tượng: bot gửi 2 tin liền: "Dạ chị nặng 45kg thì size S là vừa đẹp ạ, đúng với size chị đã chọn rồi nha." và "Dạ chị cao 1m55 nặng 45kg mặc size S dài 85cm là vừa đẹp luôn ạ. Chị cho em xin số điện thoại nhận hàng để em lên đơn nha." — khách đọc thấy lặp, tin 1 còn thiếu chiều cao.
+- Nguyên nhân: khách đã chọn size S rồi nói lại số đo → `lib/bodyChange.js` (mục 04/12) tạo câu báo số đo của hệ thống (mode "report") rồi `route.js` luôn ghép nó lên ĐẦU các tin của AI, kể cả khi AI đã tự nói đúng size/dài theo số đo.
+- Đã sửa: hàm mới `bodyReportRedundant()` (`lib/bodyChange.js`): các tin khác của lượt đã nói đúng giá trị theo số đo cho TẤT CẢ mục cần báo → bỏ câu báo của hệ thống, chỉ gửi tin AI (1 tin gọn: "Dạ chị cao 1m55 nặng 45kg mặc size S dài 85cm là vừa đẹp luôn ạ. Chị cho em xin số điện thoại..."). AI chưa nói giá trị đó (hoặc nói giá trị khác) thì vẫn giữ câu báo như cũ. Trường hợp "có phần khác lựa chọn → hỏi đổi" (mode "ask") không đổi.
+- Test: `tests/orderCloseRobust.test.mjs` (8 test mới), `tests/orderClose.test.mjs` sửa 1 chỗ theo cấu trúc mới. Toàn bộ: 641 đạt, 20 lỗi sẵn có (giống hệt bản gốc upload), không có lỗi mới.
+- Quan sát thêm, CHƯA sửa: khách nhắn "Hàng chất lượng kém là m trả lại nhé" thì bot trả lời mẫu "Dạ vâng, em nhận được thông tin mới của chị rồi ạ, em cập nhật đơn cho chị nha." (câu cập nhật đơn của hệ thống) — không hợp với câu khách đang lo lắng/muốn trả hàng.
+
+## 49. Khách gõ "M57N 65kg": bot tư vấn xong vẫn xin lại chiều cao (06/12/2026)
+- Hiện tượng: khách nhắn "M57N 65kg" (M57N = cao 1m57, nặng). Bot trả lời đúng "Dạ chị cao 1m57 nặng 65kg thì mặc size XL và chân váy dài 85cm là vừa đẹp ạ." rồi gửi thêm "Em xin chiều cao để chọn chiều dài váy nha chị?" và "Chị chọn được chân váy màu nào chưa ạ".
+- Nguyên nhân: bộ đọc luật không hiểu "M57N" là chiều cao nên báo AI "chiều dài váy: CHƯA có chiều cao, hãy xin chiều cao". AI hiểu đúng chính tả nhưng vẫn làm theo, nên vừa tư vấn vừa xin chiều cao.
+  1. Lượt đầu: hệ thống bắt được và BỎ câu xin (log "Bỏ câu xin lại số đo khách đã đưa").
+  2. Hệ thống thấy tin chưa nói chiều dài váy → nhờ AI viết lại (`retryForAdvice`). AI viết lại vẫn nhận trạng thái cũ nên chèn lại câu xin chiều cao.
+  3. Bản viết lại thay thẳng `messages` mà KHÔNG qua bộ lọc `dropKnownBodyAsks` nữa → câu xin lọt ra khách.
+- Đã sửa: `app/api/webhook/route.js`, ngay sau khi nhận bản AI viết lại (và sau `fixSizeByWeight`) → chạy `dropKnownBodyAsks(redone, attrNow.body)`; có câu bị bỏ thì ghi log "Bỏ câu xin lại số đo khách đã đưa (trong bản AI viết lại)". Chỉ bỏ câu xin số đo khách ĐÃ đưa; khách mới đưa một nửa (vd chỉ cân nặng) thì vẫn được xin nửa còn lại; không bao giờ bỏ hết tin (bot không im lặng).
+- Test: `tests/redoDropBodyAsk.test.mjs` (3 test, dùng đúng 3 tin thật bot đã gửi). Toàn bộ: 644 đạt, 20 lỗi sẵn có (giống hệt bản gốc upload), không có lỗi mới.
+- Cách kiểm tra trên Vercel Logs: khi khách gõ số đo lạ như "M57N 65kg" thì phải thấy dòng "Bỏ câu xin lại số đo khách đã đưa (trong bản AI viết lại)" và bot không gửi tin xin chiều cao.
+
+## 50. Khách gõ "Kim Thanh Ninh Bình, sđt …" bot vẫn xin lại địa chỉ (06/12/2026)
+- Hiện tượng: shop xin SĐT + địa chỉ, khách trả "Kim Thanh Ninh Bình,sđt 0364799739" (xã/phường + tỉnh). Bot nhận SĐT nhưng gửi "Dạ em nhận được thông tin rồi ạ" + "Em xin thêm địa chỉ nhận hàng nữa nha chị."
+- Nguyên nhân (2 chỗ, đều ở lưới an toàn tự nhặt địa chỉ khi AI không điền / điền "Ninh Bình" bị coi là chỉ nói nơi ở):
+  1. `looksLikeAddressStrict` (`lib/replyDedupe.js`) đòi ≥3 chữ trước tên tỉnh; "Kim Thanh" chỉ có 2 chữ nên không được nhận.
+  2. `hasClearAddressSignal` không bỏ nhãn "sđt/zalo" nên chữ "sđt" đứng sau địa chỉ làm tin không còn "kết thúc bằng tên tỉnh" (hỏng cả "12 Nguyễn Trãi Hà Nội sđt 09…").
+- Đã sửa: bỏ nhãn SĐT trong `hasClearAddressSignal`; thêm `looksLikeAreaProvince` (`lib/replyDedupe.js`): 2-6 chữ nội dung + tên tỉnh/thành ở cuối, không số, không câu hỏi, không nói hàng/giá/số đo/màu, không có chữ "tên"; tỉnh trùng tên người (Hà Nam, Nam Định...) vẫn đòi dấu phẩy. Chỉ dùng trong `pickAddressFromTexts` (`lib/pickAddress.js`, lưới an toàn sau khi shop đã xin địa chỉ), KHÔNG dùng ở chỗ hệ thống tự gửi tin. Chỉ nói tỉnh ("Ninh Bình") vẫn bị coi là chưa đủ địa chỉ.
+- Test: `tests/addressAreaProvince.test.mjs` (6 test).
+- Lưu ý: tên người + tên tỉnh dài ≥2 chữ không có chữ "tên" (vd "Thu Hà Hà Nội") có thể bị nhận nhầm là địa chỉ; chủ shop sẽ thấy trong đơn.
+
+## 51. Khách gõ "dài 92p": bot xin lại chiều cao; khách "vẫn lấy 92cm" bot viết "em đổi" (06/12/2026)
+- Hiện tượng (ca thật, có log): "Màu trắng sai xl dài 92p" → bot xin chiều cao; "Cao 1m62" → bot hỏi đổi 92→85 (đúng thiết kế); "Không, vẫn lấy dài 92cm ạ" → bot viết "Dạ em đổi chân váy dài 92cm cho chị nha." (phải là "giữ").
+- Nguyên nhân:
+  1. Bộ đọc luật không hiểu "92p" (hiểu "92 phân", "92") → báo AI "chiều dài: chưa chọn, xin chiều cao". AI vừa soạn câu xin chiều cao vừa dịch "92p" → "92cm"; hệ thống tính lại trạng thái (chiều dài = chosen 92cm) nhưng KHÔNG có bước bỏ câu xin chiều cao khi mục theo chiều cao đã chọn xong (bước bỏ câu xin chỉ chạy khi khách đã đưa số đo, mục 49).
+  2. Trạng thái đúng (chosen 92cm) nhưng AI lỡ viết "đổi" vì câu hỏi liền trước có chữ "đổi".
+- Đã sửa:
+  - `lib/attributes.js` (`matchValues`): giá trị dạng số có đơn vị cm nhận thêm "92p" / "92 p" (chỉ khi số đúng bằng giá trị trong bảng; "10p nữa" không bị đọc thành 10cm).
+  - `lib/bodyCross.js`: hàm mới `dropUnneededHeightAsks`; `app/api/webhook/route.js` gọi sau bước đối chiếu số đo: mọi mục theo chiều cao (kind height/pair) đã chosen/measured/proposed thì bỏ câu xin chiều cao (cân nặng vẫn giữ nếu chưa có). Log: "Bỏ câu xin chiều cao (mục theo chiều cao khách đã chọn xong)".
+  - `lib/bodyChange.js`: `declinesChange` nhận thêm "vẫn lấy / vẫn giữ / cứ lấy"; hàm mới `fixKeepWording`: câu không phải câu hỏi, có chữ "đổi" và nhắc đúng giá trị CŨ khách giữ (không nhắc giá trị mới, không có chữ "sang") → "đổi" thành "giữ". `route.js` gọi trước khối chặn SĐT sai. Log: "Khách giữ nguyên lựa chọn mà AI viết "đổi" → sửa thành "giữ"".
+- Test: `tests/phanAndKeep.test.mjs` (8 test, dùng đúng các câu thật). Khi bỏ câu xin chiều cao mà AI chưa nhắc chiều dài thì tin còn lại chỉ có câu xác nhận màu/size (không thêm nội dung mới); khi "92p" đọc đúng ngay từ đầu thì AI tự xác nhận đủ và xin SĐT/địa chỉ.
+
+## 52. Khách gõ dính chữ bằng dấu chấm "Chiều.cao.1m60.nang.51..em.lay.size.M": bot xin lại chiều cao (07/12/2026)
+- Hiện tượng: khách (gõ mọi tin kiểu "Vậy.co.tui.k.") trả lời lúc shop xin chiều cao cân nặng. Bot trả "Dạ chị cao 1m60 nặng 51kg thì mặc size M là vừa đẹp ạ" (đúng) nhưng sau đó vẫn có tin "Váy em có 3 chiều dài 75 -85 -95cm Chị cho em xin chiều cao để chọn chân váy phù hợp ạ?" (câu hỏi bồi chủ shop viết sẵn cho chiều dài váy; log có tin bot gửi lúc 21:45).
+- Nguyên nhân (2 chỗ):
+  1. Luật đọc số đo/thuộc tính không đọc được tin dính dấu chấm (log: "Chiều dài váy=missing") → AI soạn thêm tin xin chiều cao ngay lượt đó (bị bộ lọc "hỏi lại quá sớm" bỏ nhờ may), và tin bồi sau đó đọc lại bằng luật nên vẫn tưởng khách chưa đưa chiều cao.
+  2. Hệ thống ĐÃ có cơ chế nhớ cách AI đọc (AI viết "khach_viet_lai" → lưu `messages.text_norm` → mọi luật, tin bồi, tạo đơn đọc bản đó). Lần này bản AI viết lại ("Chiều cao 1m60 nặng 51kg em lấy size M" = 9 chữ) bị `acceptRewrite` (`lib/customerRewrite.js`) loại vì đếm "chữ" theo khoảng trắng: tin gốc dính dấu chấm chỉ là 1 chữ → coi là "AI viết thêm cả đoạn" (giới hạn +4 chữ). Log lượt đó cũng không có dòng "AI dịch lại chính tả khách".
+- Đã sửa:
+  - `lib/customerRewrite.js`: `acceptRewrite` đếm theo từng cụm chữ/số (bỏ dấu câu) thay vì theo khoảng trắng; các kiểm tra chống bịa số / mất số giữ nguyên.
+  - `lib/customerRewrite.js`: hàm mới `dotsToSpaces` (đổi dấu chấm giữa chữ-chữ / chữ-số / số-chữ thành dấu cách, chỉ khi tin có ≥3 chỗ dính; không đụng số thập phân "1.62m", giá "195.000đ", SĐT, email, link) và `ruleRows` dùng nó cho tin khách chưa có `text_norm` → tin bồi, tạo đơn và các lượt sau đọc được cả tin cũ đã lưu.
+  - `app/api/webhook/route.js`: tin khách của lượt hiện tại (`attrCurrent`) cũng được đổi dấu chấm trước khi luật đọc → AI nhận trạng thái đúng ("chiều dài: đã có chiều cao 1m60") ngay từ đầu, không xin lại chiều cao.
+  - Tin gốc trong kho dữ liệu và trang quản trị GIỮ NGUYÊN (chỉ luật đọc bản đã đổi).
+- Test: `tests/dotJoined.test.mjs` (6 test, dùng đúng câu thật).
+- Kiểm tra trên Vercel Logs: khách gõ dính dấu chấm thì thuộc tính phải ra "Chiều dài váy=measured" ngay lượt đầu (không còn "missing") và có dòng "AI dịch lại chính tả khách: … → …".
+
+## 53. Khách trả lời "Gửi màu kem ạ" (chốt màu) mà bot gửi ảnh tổng hợp tất cả màu (08/12/2026)
+- Hiện tượng: shop hỏi "Chị đã chọn được màu chân váy nào chưa ạ?", khách nhắn "Gửi màu kem ạ". AI hiểu đúng là chốt kem ("da em lấy màu kem cho chị nha" + xin SĐT/địa chỉ) nhưng bot còn gửi thêm ảnh tổng hợp 8 màu. Log: "Gửi ảnh tổng hợp mẫu mã cho khách: Gửi màu kem a".
+- Nguyên nhân: `isCatalogQuestion` (`lib/products.js`) coi cụm "gui mau / xem mau / xin mau" là xin bảng màu, kể cả khi liền sau là tên 1 màu cụ thể ("gửi màu kem"). Luật theo từ khóa này chạy bất kể AI ghi nhãn gì.
+- Đã sửa: "gửi / xem / xin màu" + tên màu cụ thể (trắng, đen, kem, vàng, xanh, hồng, đỏ, cam, tím, nâu, ghi, xám, bạc, nude, rêu) KHÔNG còn là xin bảng màu. "Gửi màu ạ", "gửi màu cho mình xem", "gửi bảng màu", "có mấy màu"... vẫn gửi ảnh tổng hợp như cũ.
+- Test: `tests/catalogColor.test.mjs` (3 test).
+
+## 54. Khách chốt "lấy XL" trong tin dài mà đơn ghi size L cũ (08/12/2026)
+- Hiện tượng: khách "60kg mặc size mấy" (bot: size L, khách im lặng = đồng ý ngầm), rồi nhắn "Chị lấy 1xanh 1đen dài 75 cm lấy XL". AI xác nhận đúng "size XL" nhưng tin báo đơn ghi "size L" cho cả 2 váy; khách phải nhắn lại "Chị lấy XL".
+- Nguyên nhân: `matchValues` (`lib/attributes.js`) chỉ nhận size chữ nhắn trơn ("XL", "M") khi tin ≤ 6 chữ hoặc shop vừa hỏi size; tin này dài hơn nên "XL" không được đọc, trạng thái vẫn là L (đồng ý ngầm trước đó). Bản AI đọc đơn (XL) bị coi là mâu thuẫn với luật (L) → `readOrder` (`lib/orderItems.js`) bỏ AI, dùng luật → size L.
+- Đã sửa: size NHIỀU chữ (XL, 2XL, XXL, XS...) nhận cả khi nhắn trơn trong tin dài (không thể là viết tắt "mình"); size một chữ (S, M, L) trong tin dài vẫn chỉ nhận khi có chữ "size" hoặc tin ngắn.
+- Kiểm tra bằng đúng ca: trước khi sửa `verdict: conflict` → đơn size L; sau khi sửa `verdict: ai_filled` → "1x XL 75cm Xanh + 1x XL 75cm Đen".
+- Test: `tests/bareXl.test.mjs` (3 test).
+- Lưu ý (chưa sửa): luật chưa đọc "1xanh", "1đen" (số lượng dính liền tên màu) nên trạng thái màu vẫn "missing"; đơn đúng màu là nhờ bản đọc của AI.
+
+## 55. Khách cao 1m49 mà bot tư vấn dài 85cm (bảng ghi 75cm: 1m40–1m50) (08/12/2026)
+- Hiện tượng: khách "Cao 1m49 nặng 48k ..." → bot "chị cao 1m49 nặng 48kg thì mặc size M và lấy váy dài 85cm là vừa đẹp ạ" (size M đúng, chiều dài sai); khách hỏi lại "85 có dài quá kg".
+- Nguyên nhân: size theo cân nặng đã có bước hệ thống tự tính + sửa AI từ 25/11 (`lib/sizeByWeight.js`) nhưng chiều dài theo chiều cao chưa có bước tương đương, AI tự đọc ô "Cách chọn" rồi so số nên nhầm ở sát mốc 1m50.
+- Đã sửa: file mới `lib/lengthByHeight.js` (cùng cách với size): đọc bảng chiều cao → chiều dài bằng `heightRanges` có sẵn; (1) `lengthAdviceNote` dặn thẳng AI "khách cao 1m49 → Chiều dài váy = 75cm (khoảng 1m40–1m50)"; (2) `fixLengthInMessages` sửa câu AI nói ĐÚNG MỘT chiều dài khác bảng. Nối trong `route.js` cạnh bước size (cả đường viết lại tin). Log: "---- Chiều dài theo bảng chiều cao: 149cm → Chiều dài váy=75cm", "Sửa chiều dài AI nói sai theo bảng chiều cao: 85cm → 75cm".
+- Không sửa khi: khách đã chọn chiều dài; khách tự nhắc một chiều dài trong lượt (kể cả nhắn trơn "85 có dài quá kg"); khách đang nói chuyện dài/ngắn/đổi ("dài hơn có không"); câu có dấu ?; câu liệt kê nhiều chiều dài ("75 -85 -92cm"); số không có đơn vị cm.
+- Mốc kiểm tra: 1m45/1m49/1m50 → 75cm; 1m51/1m57/1m62/1m64 → 85cm; 1m65/1m70 → 92cm.
+- Test: `tests/lengthByHeight.test.mjs` (7 test).
+- Toàn bộ test (đã `npm ci`): 737 đạt, 17 lỗi có sẵn giống hệt bản gốc upload (718 test, 701 đạt, 17 lỗi): các test khóa key/model Gemini và `aiRecognized` (khach_da_cho). Khi chưa cài thư viện (thiếu `@vercel/blob`) thì có thêm vài test không chạy được, không liên quan.
+
+## 56. Luật mới: mục luật chỉ ghi "chọn ngầm" mà AI đọc khác → theo AI (yêu cầu chủ shop 09/12/2026) + nhận màu dính số lượng
+- Yêu cầu: ca mục 54 (shop tư vấn size L, khách nhắn tiếp không phản đối, rồi "…lấy XL"): "AI đọc mà khách không phản bác thì coi như AI đúng và lấy theo AI".
+- Cách hoạt động trước đây: `readOrder` (`lib/orderItems.js`) so bản AI đọc đơn với bản luật; khác nhau → `conflict` → luật thắng (size L ngầm).
+- Đã sửa:
+  - `lib/attributes.js`: `status.list[i].by` cho biết mục đã chọn theo cách nào ("accepted" = chọn ngầm: shop tư vấn size/chiều dài, khách nhắn tiếp không phản đối; "customer" = khách tự nói; "confirmed" = khách đồng ý rõ).
+  - `lib/orderItems.js`: hàm `aiBeatsImplicit`. Khi mâu thuẫn mà MỌI chỗ khác biệt đều ở mục "chọn ngầm" → `ai_filled`, dùng bản AI (ghi chú: "luật chỉ ghi chọn ngầm (khách không nói) → theo AI vì khách không phản đối"). Điều kiện chặt: (1) giá trị AI khác phải có chữ của KHÁCH làm căn cứ (không tính lời shop) — AI tự bịa vẫn bị loại `ai_invalid`; (2) các mục còn lại luật đã đọc thì AI phải bao trùm; (3) AI không được ghi ít món/số lượng hơn luật; (4) mục "chọn ngầm" mà AI bỏ trống thì giữ như cũ.
+  - Mục khách TỰ NÓI rõ ("size L") mà AI ghi khác → vẫn là mâu thuẫn, theo luật như cũ (khách đã gõ rõ thì luật đúng).
+  - `lib/attributes.js` (`matchValues`): số lượng 1 chữ số dính liền tên màu ("1xanh 1đen", "2den 1trang") được nhận, kèm số lượng (trước đây luật đọc màu = missing và bản AI bị loại vì "khách không hề nhắc Đen"). Số 2 chữ số dính liền ("12xanh") không tính.
+- Test: `tests/aiBeatsImplicit.test.mjs` (7 test) và 1 test thêm trong `tests/bareXl.test.mjs`.
+- Toàn bộ test: 762 test, 745 đạt, 17 lỗi có sẵn giống hệt bản gốc upload.
+
+## 57. Số nhà "190/11" bị đọc là chiều cao 1m90 → bot hỏi đổi chiều dài 75cm sang 92cm (09/12/2026)
+- Hiện tượng (khách Huỳnh Túy Loan, đơn #506): khách đã chốt size S, dài 75cm, 2 váy (trắng + đen). Khi gửi địa chỉ "190/11 Phan Văn Trị P 12 Q Bình Thạnh TpHCM .NAY là Phường Bình Thạnh .0909982494", bot trả lời "chị cao 1m90 thì dài 92cm hợp với chị ạ... chị có muốn đổi từ dài 75cm sang dài 92cm không ạ?"; đơn bị gắn cảnh báo "Cần xác minh: chiều dài váy 75cm/92cm"; chủ shop phải nhắn tay "dạ em nhắn nhầm ạ".
+- Log: "Khách nói lại số đo, khác lựa chọn đã chốt => hệ thống bơi lại + hỏi đổi: Chiều dài váy: 75cm→92cm" và "Chiều dài váy=confirm(92cm)".
+- Nguyên nhân: `HEIGHT_TEXT_RE` (`lib/replyDedupe.js`) có nhánh đọc kiểu cao/nặng "165/55" (3 chữ số 130–199, dấu / hoặc -, rồi số 2–3 chữ số). Số nhà "190/11" khớp nhánh này → 190cm. `heightsIn` (`lib/bodyRules.js`) → `bodyRestated` → `evalBodyChange` (`lib/bodyChange.js`) coi là khách nói lại số đo.
+- Đã sửa:
+  - `lib/replyDedupe.js`: nhánh "/" chỉ nhận khi số sau dấu / là cân nặng hợp lý (30–160) và KHÔNG theo sau là chữ địa chỉ (đường, phố, phường, quận, ngõ, hẻm, xã, huyện, tp, p, q). "190/11", "150/22", "160/9" không còn khớp.
+  - `lib/bodyRules.js` (`heightsIn`): tin có dấu hiệu địa chỉ/SĐT (đường, phường, quận, ngõ, hẻm, tp/tphcm, P12/Q1, SĐT 10 số, "địa chỉ"...) thì số trần kiểu "175/55 Phan Văn Trị" là số nhà, bỏ qua. Số đo có đơn vị ("1m65", "165cm", "cao 165") trong tin địa chỉ vẫn đọc bình thường.
+- Test: `tests/addressNotHeight.test.mjs` (4 test: đúng câu thật, các kiểu số nhà khác, "165/55" / "160/50 mặc size gì" / "155-48" vẫn đọc đúng, `HEIGHT_TEXT_RE`).
+- Toàn bộ test: 766 test, 749 đạt, 17 lỗi có sẵn giống hệt trước đó (khóa key/model Gemini và `aiRecognized`).
+- Hạn chế: số nhà trần 3 chữ số + cân nặng thật (vd "190/55" không kèm chữ địa chỉ nào) vẫn có thể bị đọc là cao/nặng; hiếm gặp vì tin địa chỉ gần như luôn có tên đường/phường/SĐT.
+
+## 58. "Sz 2XL: 1 váy xanh 1 váy đen" mà bảng đơn mất size và chiều dài (11/12/2026)
+- Hiện tượng: khách gửi địa chỉ + "Sz 2XL :1 váy xanh 1 váy đen" → đơn chỉ ghi "Màu xanh, SL:1 / Màu đen, SL:1"; khách phải nhắn lại "Sz 2XL shop ơi" (lúc đó bot đã tự tắt sau chốt đơn, đúng cài đặt).
+- Nguyên nhân: đơn nhiều món được tách từ chữ "1 váy"; size đứng trước (và chiều dài shop tư vấn) không thuộc món nào, mà bảng đơn nhiều món chỉ in giá trị của từng món.
+- Đã sửa:
+  - `lib/attributes.js` (`summaryDetail` → `itemLines`): mục không món nào ghi mà khách đã chốt đúng một giá trị → gắn vào mọi dòng. Không ghi vào danh sách lưu (`itemsRaw`) nên khách đổi sau đó không bị giá trị cũ đè.
+  - `lib/orderItems.js` (`readOrder`): gắn giá trị dùng chung vào cả hai bên trước khi so, AI ghi lại size ở từng món không còn bị coi là mâu thuẫn.
+- Không đoán: khách nói 2 size mà không rõ váy nào → đơn không ghi size.
+- Test: `tests/sharedSizeItems.test.mjs` (5 test). Toàn bộ: 771 test, 754 đạt, 17 lỗi có sẵn như trước.
+
+## 59. Khách lấy màu kem mà bảng đơn ghi màu đen (11/12/2026)
+- Hiện tượng: khách chọn kem, hỏi phối áo màu gì; bot trả lời "phối cùng áo... màu trắng, đen... đều rất đẹp" → khi khách gửi SĐT, đơn ghi "Màu đen".
+- Nguyên nhân: câu phối đồ bị đọc thành shop khuyên lấy váy đen, tin có SĐT được coi là đồng ý và ghi đè màu khách đã chọn.
+- Đã sửa (`lib/attributes.js`, `PAIRING_RE`): câu shop tư vấn phối đồ không được tính là gợi ý màu.
+- Chủ shop chọn chỉ sửa ý này; KHÔNG đổi quy tắc "tin có SĐT = đồng ý gợi ý của shop". Câu khen màu đồ mặc kèm không có chữ phối/mặc với (vd "áo màu đen nhìn rất hợp") vẫn có thể ghi đè.
+- Test: `tests/pairingAdvice.test.mjs` (3 test). Toàn bộ: 774 test, 757 đạt, 17 lỗi có sẵn như trước.
+
+## 60. Váy trắng ghi thành kem, "75cm chưa có", hỏi cân nặng 2 lần (13/12/2026)
+- Màu: khách nhắn "Lấy 1 váy trắng nhé 180k miễn ship đúng ko" → đuôi "đúng ko" bị coi là câu hỏi nên màu trắng không được ghi, chữ "Ok" sau đó nhận luôn màu kem shop từng gợi ý. Sửa (`lib/attributes.js`): tin có chữ lấy/chốt/đặt/mua và chỉ kết thúc bằng "đúng ko / phải ko" thì tính là khách đã chọn. Câu hỏi thật ("có váy trắng không?", "màu trắng ok ko") vẫn là câu hỏi.
+- "Dạ 75cm thì bên shop chưa có ạ, gần nhất là 85cm": là câu mẫu trong code dành cho số khách nói không có bán (70cm → 75cm), bị dùng nhầm cho trường hợp khách đã chọn 75cm nhưng theo số đo hợp 85cm. Sửa (`buildConfirmAsk`): trường hợp này hỏi "Chị có muốn đổi từ 75cm sang 85cm không ạ?".
+- Quy tắc mới của chủ shop: shop hỏi đổi theo số đo mà khách không trả lời (nói chuyện khác, gửi SĐT/địa chỉ, "thích mặc vừa ko thích dài"...) → theo bảng thuộc tính. Khách nói rõ không đổi / nêu giá trị khác thì theo khách; khách hỏi câu khác thì vẫn chờ. Test cũ trong `tests/bodyChange.test.mjs` (vẫn chờ khi khách gửi SĐT) đã đổi theo quy tắc này.
+- Hỏi cân nặng 2 lần: AI đã tự hỏi cân nặng, hệ thống lại nối thêm câu hỏi giống hệt sau khi khách đưa SĐT + địa chỉ. Sửa (`messagesAskAttr` + `app/api/webhook/route.js`): AI đã hỏi đúng mục đó rồi thì không nối thêm.
+- Test: `tests/colorLengthDupAsk.test.mjs` (9 test). Toàn bộ: 783 test, 766 đạt, 17 lỗi có sẵn như trước.
+
+## 61. Khách chốt 1 váy mà đơn báo SL:2, 360k vì số nhà "7/2c" (13/12/2026)
+- Hiện tượng (khách Hồng Vân): khách nhắn "1 váy màu kem size L", sau đó gửi địa chỉ "7/2c đường Hòa Bình khóm 9 phường Bạc Liêu tỉnh Cà Mau 0823958670" → tin lên đơn ghi "SL:2", "Tổng tiền: 360k (freeship)" (giá 2 váy). Chủ shop phải nhắn tay báo lại đơn 1 váy 195k.
+- Log: "Bảng giá mặc cả: {soLuong:2, thapNhatDaBao:360000...}" rồi "Đọc đơn [conflict] AI đọc ít hơn luật" — AI đọc đúng 1 váy nhưng luật đọc 2 nên theo luật.
+- Nguyên nhân: `detectQty` (`lib/priceLadder.js`) có nhánh `re5` đọc "2c" = 2 cái (cho kiểu khách gõ "đen 2c", "1c trắng 1c cam"). Số nhà "7/2c" bị khớp "2c" → 2 cái, và hàm lấy lần nhắc CUỐI nên đè lên "1 váy" khách nói trước đó.
+- Đã sửa (`lib/priceLadder.js`, `detectQty`):
+  - `re5` không nhận khi ngay trước số có dấu "/" hoặc "-" (7/2c, 12/3c, 45-3c).
+  - Không nhận khi ngay trước là chữ địa chỉ: số, hẻm, ngõ, ngách, nhà, lô, tổ, khu, tòa, đường, phố, phòng, căn hộ, kdc, khóm, ấp, thôn, xóm ("hẻm 2c", "số 5c").
+  - "đen 2c", "kem 2c", "1c trắng 1c cam" vẫn đọc đúng.
+- Test: `tests/addressNotQty.test.mjs` (4 test, gồm đúng câu thật). Toàn bộ: 728 test, 707 đạt, 21 lỗi có sẵn — giống hệt danh sách lỗi của bản gốc upload (khóa/model Gemini, aiRecognized...), không có lỗi mới.
+- Hạn chế: số nhà kiểu "5c" đứng sau chữ lạ không nằm trong danh sách trên (vd "Lê Lợi 5c") vẫn có thể bị đọc là 5 cái; nếu gặp thì thêm chữ đó vào danh sách.
+
+## 62. Cổng "số trong tin có SĐT / địa chỉ" + lớp AI soát (13/12/2026)
+- Chủ shop hỏi: có cách nào nhận diện số nhà để không lẫn với số lượng / chiều dài; rồi chọn hướng "luật chữ + AI soát xem tin còn thông tin khác không".
+- Vì sao làm: số nhà bị đọc nhầm đã lặp nhiều lần ("sn 294" → giá 294k; "190/11" → cao 1m90; "7/2c" → 2 cái, mục #61), mỗi lần vá riêng một chỗ.
+- Đã làm:
+  - `lib/houseNumber.js` (mới, không import gì): nhận số nhà ("7/2c", "190/11", "sn 85", "hẻm 2c", "92" dính trước "đường"). Dùng chung cho 2 nơi dưới.
+  - `lib/contactScrub.js` (mới):
+    - LỚP 1 (luật chữ, không tốn AI) `numberTextOf(text)`: tin có SĐT/địa chỉ → bỏ SĐT + địa chỉ + số nhà rồi mới đọc số. Tin thường → nguyên văn (không đổi hành vi cũ). Đã gắn vào `detectQty` (`lib/priceLadder.js`) nên MỌI nơi đọc số lượng được bảo vệ (báo giá, tin lên đơn, đọc đơn, nhắc khách...), kể cả tin cũ trong lịch sử chat.
+    - LỚP 2 (AI soát) `numberTextsOf` / `otherInfoOf`: chỉ gọi với tin có SĐT/địa chỉ mà sau lớp 1 VẪN CÒN chữ số (vd "Lê Lợi 5c Q1 HCM 0909..."). AI phải TRÍCH NGUYÊN VĂN phần thông tin đơn hàng (số lượng, màu, size, dài, cao/nặng, giá); hệ thống kiểm từng đoạn có thật trong tin (bịa → bỏ; toàn bịa → không tin AI). Số lượng/giá chỉ đọc từ các đoạn đó. Tối đa 3 lần gọi AI mỗi lượt, flash-lite, ngân sách 3,5 giây. AI lỗi/hết giờ/hết quota/không có key → tự quay về lớp 1.
+    - Tắt lớp AI: biến môi trường `CONTACT_SCRUB_AI=off` (lớp luật chữ vẫn chạy). Log: "---- AI soát tin có SĐT/địa chỉ: ...".
+  - `app/api/webhook/route.js`: `attrCurrentNum` (tin khách lượt này đã lọc) dùng ở 4 chỗ đọc số lượng/giá: `computePriceContext` (2 lần), `minQty`, `qtyHintNow`.
+  - `lib/attributes.js`: `contactResidual(text, { dropHouseNo })`. Lỗi phát hiện khi kiểm tra lớp thuộc tính: "92 đường Hòa Bình phường 3 Cà Mau 0912..." bị ghi dài 92cm, "sn 85 thôn 3 xã Tân Lập 0912..." bị ghi dài 85cm (số nhà còn sót sau khi cắt địa chỉ rồi bị đọc "chữ trơn"). Mục shop KHÔNG vừa hỏi giờ đọc bản đã bỏ số nhà; mục shop vừa hỏi (khách trả lời trơn "85, số 5 ngõ 3...") giữ cách cũ.
+- Test: `tests/contactScrub.test.mjs` (13 test, gồm toàn tuyến cuộc chat khách Hồng Vân với AI giả), `tests/addressNotLength.test.mjs` (4 test; trên bản gốc 2 test hỏng đúng lỗi cũ). Toàn bộ: 745 test, 724 đạt, 21 lỗi có sẵn — cùng danh sách tên với bản gốc upload (so theo tên), không có lỗi mới.
+- Chưa kiểm với Gemini thật (môi trường thử không có khóa): prompt AI và cách AI trả JSON cần chạy thử trên Vercel; nếu log cho thấy AI trả lạ thì hệ thống tự dùng luật chữ.
+- Hạn chế: số nhà trơ trọi không kèm chữ địa chỉ và không có AI (hết quota) vẫn có thể lọt, vd "Lê Lợi 5c Q1" chỉ lớp AI mới bắt được. Chiều cao (`heightsIn`) chưa nối vào cổng này vì sẽ tạo vòng import; đã có vá riêng từ mục #57.
+
+## 64. Bot chèn thêm câu "Vậy em lên đơn..." và hai ý dính 1 tin cách dòng (15/12/2026)
+
+- AI viết "em lên đơn ... giao trong 3-4 ngày" dạng khẳng định khi khách chưa đồng ý chiều dài → hệ thống chèn thêm câu xin chốt. Nay đổi chính câu AI thành câu hỏi (`lib/adviceConfirm.js`, `askWithinMessages`).
+- Tin có dòng trống (do gộp khi khách nhắn liền nhiều tin) nay gửi thành nhiều tin Messenger (`lib/bubbles.js`). Lịch sử chat vẫn lưu 1 tin như cũ; câu mở đầu quảng cáo và bảng đơn không tách.
+
+## 65. Hỏi chiều dài mà bot hỏi lại; size và chiều dài thành 2 tin (17/12/2026)
+- Khách "Dai vay nhieu cm shop": AI chỉ xin lại chiều cao cân nặng. Nay hệ thống lấy số đo từ thuộc tính để trả lời, chưa xin lại (câu bồi lo sau).
+- Tin tư vấn size + tin tư vấn chiều dài liền nhau → gộp 1 tin.
+- File: lib/lengthReply.js (mới), app/api/webhook/route.js, tests/lengthReply.test.mjs.
